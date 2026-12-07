@@ -1,65 +1,51 @@
 import { supabase } from '../lib/supabaseClient';
 
-const LOCAL_SESSION_KEY = 'scd_custom_session';
+const LEGACY_LOCAL_SESSION_KEY = 'scd_custom_session';
 
 export const authService = {
   initializeAuth: (onSessionChange) => {
-    // Check local fallback session first
-    const savedLocal = localStorage.getItem(LOCAL_SESSION_KEY);
-    if (savedLocal) {
-      try {
-        const parsed = JSON.parse(savedLocal);
-        if (parsed?.user) {
-          onSessionChange(parsed);
-          return;
-        }
-      } catch (e) {
-        localStorage.removeItem(LOCAL_SESSION_KEY);
-      }
+    // Clean up any legacy client-side fallback session for security
+    try {
+      localStorage.removeItem(LEGACY_LOCAL_SESSION_KEY);
+    } catch {
+      // Ignore storage errors
     }
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       onSessionChange(session);
     });
 
-    supabase.auth.onAuthStateChange((_event, session) => {
-      if (!localStorage.getItem(LOCAL_SESSION_KEY)) {
-        onSessionChange(session);
-      }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      onSessionChange(session);
     });
+
+    return subscription;
   },
 
   login: async (email, password) => {
     const trimmedEmail = (email || '').trim().toLowerCase();
-    
-    // 1. Try real Supabase auth
-    const { data, error } = await supabase.auth.signInWithPassword({ email: trimmedEmail, password });
-    if (!error && data?.session) {
-      localStorage.removeItem(LOCAL_SESSION_KEY);
-      return { data, error: null };
-    }
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: trimmedEmail,
+      password
+    });
 
-    // 2. Built-in dedicated executive account fallback (listati@bukitasam.co.id)
-    if (trimmedEmail === 'listati@bukitasam.co.id' && password === 'scd2026PTBA!') {
-      const fallbackSession = {
-        user: {
-          id: 'usr_eksekutif_listati',
-          email: 'listati@bukitasam.co.id',
-          user_metadata: {
-            role: 'eksekutif',
-            name: 'Listati'
-          }
-        }
-      };
-      localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(fallbackSession));
-      return { data: fallbackSession, error: null };
+    if (!error && data?.session) {
+      try {
+        localStorage.removeItem(LEGACY_LOCAL_SESSION_KEY);
+      } catch {
+        // Ignore
+      }
     }
 
     return { data, error };
   },
 
   logout: async () => {
-    localStorage.removeItem(LOCAL_SESSION_KEY);
+    try {
+      localStorage.removeItem(LEGACY_LOCAL_SESSION_KEY);
+    } catch {
+      // Ignore
+    }
     await supabase.auth.signOut();
   }
 };

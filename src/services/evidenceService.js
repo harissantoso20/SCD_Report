@@ -1,7 +1,5 @@
 import { supabase } from '../lib/supabaseClient';
 
-const GDRIVE_UPLOAD_URL = import.meta.env.VITE_GDRIVE_UPLOAD_URL || 'https://script.google.com/macros/s/AKfycbzKzKzzgmhga0NZFLDe7MoL_QX6zzujZQk7xzq5Im77M7lLajFq9xgeXHxxpfqynVrb/exec';
-
 // Helper: convert File to base64
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
@@ -29,33 +27,46 @@ export const evidenceService = {
     return data || [];
   },
 
+  /**
+   * Upload file securely through `/api/upload-evidence` server proxy.
+   * Keeps Google Apps Script URL & shared secret strictly on the server.
+   */
   uploadFileToGDrive: async (file, metadata = {}) => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData?.session?.access_token;
+
+    if (!accessToken) {
+      throw new Error('Sesi login tidak ditemukan. Silakan login kembali sebelum mengunggah berkas.');
+    }
+
     const base64 = await fileToBase64(file);
     const payload = {
       fileName: file.name,
       mimeType: file.type || 'image/jpeg',
-      base64: base64,
+      base64,
       program: String(metadata.program || ''),
       month: String(metadata.month || ''),
       year: String(metadata.year || new Date().getFullYear())
     };
 
-    // Google Apps Script requires simple text/plain POST to avoid CORS preflight errors
-    const response = await fetch(GDRIVE_UPLOAD_URL, {
+    const response = await fetch('/api/upload-evidence', {
       method: 'POST',
       headers: {
-        'Content-Type': 'text/plain;charset=utf-8'
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`
       },
       body: JSON.stringify(payload)
     });
 
-    if (!response.ok) {
+    let resData = null;
+    try {
+      resData = await response.json();
+    } catch {
       throw new Error(`Upload ke Google Drive gagal: HTTP ${response.status}`);
     }
 
-    const resData = await response.json();
-    if (!resData.success) {
-      throw new Error(`Google Apps Script Error: ${resData.error || 'Gagal mengunggah file'}`);
+    if (!response.ok || !resData?.success) {
+      throw new Error(resData?.error || `Upload ke Google Drive gagal (HTTP ${response.status})`);
     }
 
     return resData.fileUrl;
@@ -67,7 +78,6 @@ export const evidenceService = {
 
     for (const item of evidenceItems) {
       if (item.type === 'file' && item.file) {
-        // Upload new file to GDrive into the program's dedicated folder
         const gdriveUrl = await evidenceService.uploadFileToGDrive(item.file, {
           program: globalProgram,
           month: targetMonth,
@@ -75,7 +85,6 @@ export const evidenceService = {
         });
         finalUrls.push(gdriveUrl);
       } else if (item.type === 'url' && item.url) {
-        // Existing kept URL
         finalUrls.push(item.url);
       } else if (typeof item === 'string' && item.trim() !== '') {
         finalUrls.push(item.trim());
@@ -94,7 +103,7 @@ export const evidenceService = {
 
     // 3. Insert newly saved URLs
     if (finalUrls.length > 0) {
-      const records = finalUrls.map(url => ({
+      const records = finalUrls.map((url) => ({
         Program: globalProgram,
         Bulan: targetMonth,
         Tahun: targetYear,

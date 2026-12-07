@@ -30,7 +30,7 @@ BEGIN
       'authenticated',
       'authenticated',
       'listati@bukitasam.co.id',
-      crypt('scd2026PTBA!', gen_salt('bf')),
+      crypt('<GANTI_DENGAN_PASSWORD_KUAT_DI_SUPABASE>', gen_salt('bf')),
       now(),
       '{"provider":"email","providers":["email"]}'::jsonb,
       '{"role":"eksekutif","name":"Listati"}'::jsonb,
@@ -61,7 +61,7 @@ BEGIN
     -- Jika user sudah pernah dibuat, perbarui password dan role metadatanya
     UPDATE auth.users
     SET 
-      encrypted_password = crypt('scd2026PTBA!', gen_salt('bf')),
+      encrypted_password = crypt('<GANTI_DENGAN_PASSWORD_KUAT_DI_SUPABASE>', gen_salt('bf')),
       email_confirmed_at = now(),
       raw_user_meta_data = '{"role":"eksekutif","name":"Listati"}'::jsonb,
       updated_at = now()

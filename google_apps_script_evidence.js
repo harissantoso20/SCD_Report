@@ -5,13 +5,32 @@
  * Skrip ini berfungsi sebagai backend webhook untuk mengunggah foto dokumentasi &
  * scan presensi langsung ke Google Drive terpusat secara otomatis dan terorganisir.
  *
- * FITUR UTAMA:
- * 1. Otomatis membuat folder utama "SCD_Report_Evidence" di Google Drive (tidak butuh Folder ID manual).
- * 2. Mengorganisir struktur folder otomatis: [Program] / [Tahun] / [Bulan].
- * 3. Mengatur hak akses file otomatis ke "Anyone with link can view" agar gambar bisa dibuka publik.
- * 4. Mendukung format Foto (JPG, PNG, WebP) maupun Dokumen PDF.
+ * FITUR KEAMANAN:
+ * 1. Verifikasi shared secret (`UPLOAD_SECRET` di Project Settings -> Script Properties)
+ *    agar tidak ada pihak luar yang bisa menyalahgunakan endpoint upload.
+ * 2. Validasi whitelist MIME type (hanya gambar, PDF, dan dokumen Office).
+ * 3. Otomatis mengorganisir folder: SCD_Report_Evidence / [Program] / [Tahun] / [Bulan].
  * ==============================================================================
  */
+
+var ALLOWED_MIME_TYPES = [
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/heic",
+  "image/heif",
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "text/plain",
+  "text/csv"
+];
 
 function doPost(e) {
   try {
@@ -19,79 +38,86 @@ function doPost(e) {
       return responseJSON({ success: false, error: "Tidak ada data yang dikirim." });
     }
 
-    // 1. Parse data JSON dari aplikasi web
+    // 1. Parse data JSON dari server proxy aplikasi web
     var data;
     try {
       data = JSON.parse(e.postData.contents);
     } catch (parseErr) {
-      return responseJSON({ success: false, error: "Format payload bukan JSON valid: " + parseErr.message });
+      return responseJSON({ success: false, error: "Format payload bukan JSON valid." });
     }
 
-    var fileName = data.fileName || ("eviden_" + new Date().getTime() + ".jpg");
-    var mimeType = data.mimeType || "image/jpeg";
+    // 2. Verifikasi Shared Secret (Atur property UPLOAD_SECRET di Project Settings -> Script Properties)
+    var configuredSecret = PropertiesService.getScriptProperties().getProperty("UPLOAD_SECRET");
+    if (configuredSecret && String(configuredSecret).trim() !== "") {
+      var incomingSecret = String(data.uploadSecret || "").trim();
+      if (!incomingSecret || incomingSecret !== String(configuredSecret).trim()) {
+        return responseJSON({
+          success: false,
+          error: "Unauthorized: kunci autentikasi unggahan tidak valid."
+        });
+      }
+    }
+
+    var fileName = String(data.fileName || ("eviden_" + new Date().getTime() + ".jpg"))
+      .replace(/[<>:"/\\|?*]/g, "_")
+      .substring(0, 200);
+    var mimeType = String(data.mimeType || "image/jpeg").toLowerCase().trim();
     var base64Data = data.base64;
-    var program = String(data.program || "Umum").trim();
-    var year = String(data.year || new Date().getFullYear()).trim();
-    var month = String(data.month || "Lainnya").trim();
+    var program = String(data.program || "Umum").trim().substring(0, 150);
+    var year = String(data.year || new Date().getFullYear()).trim().substring(0, 10);
+    var month = String(data.month || "Lainnya").trim().substring(0, 50);
 
     if (!base64Data) {
       return responseJSON({ success: false, error: "Data base64 file tidak ditemukan." });
     }
 
-    // 2. Dapatkan atau buat Folder Induk "SCD_Report_Evidence" di Root Google Drive
+    if (ALLOWED_MIME_TYPES.indexOf(mimeType) === -1) {
+      return responseJSON({ success: false, error: "Tipe file tidak diizinkan." });
+    }
+
+    // 3. Dapatkan atau buat struktur folder di Google Drive
     var rootFolder = getOrCreateFolder(DriveApp.getRootFolder(), "SCD_Report_Evidence");
-
-    // 3. Dapatkan atau buat Subfolder Program (misal: "SIBA PEMBIBITAN", "PLTS IRIGASI")
     var programFolder = getOrCreateFolder(rootFolder, program);
-
-    // 4. Dapatkan atau buat Subfolder Tahun (misal: "2026")
     var yearFolder = getOrCreateFolder(programFolder, year);
-
-    // 5. Dapatkan atau buat Subfolder Bulan (misal: "Oktober")
     var targetFolder = getOrCreateFolder(yearFolder, month);
 
-    // 6. Konversi base64 string menjadi file Blob
+    // 4. Konversi base64 string menjadi file Blob
     var decoded = Utilities.base64Decode(base64Data);
     var blob = Utilities.newBlob(decoded, mimeType, fileName);
 
-    // 7. Simpan file ke folder Google Drive
+    // 5. Simpan file ke folder Google Drive
     var file = targetFolder.createFile(blob);
 
-    // 8. Berikan izin akses publik (siapa pun yang memiliki link dapat melihat)
+    // 6. Berikan izin akses baca via link (untuk preview di aplikasi)
     try {
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     } catch (permErr) {
-      // Abaikan jika akun workspace organisasi memiliki restriksi domain tertentu
       Logger.log("Permission warning: " + permErr.toString());
     }
 
-    var fileUrl = file.getUrl();
-    var fileId = file.getId();
-
-    // 9. Berikan respons sukses ke aplikasi web
     return responseJSON({
       success: true,
-      fileUrl: fileUrl,
-      fileId: fileId,
+      fileUrl: file.getUrl(),
+      fileId: file.getId(),
       fileName: fileName,
       folderPath: "SCD_Report_Evidence/" + program + "/" + year + "/" + month
     });
 
   } catch (error) {
+    Logger.log("Upload error: " + error.toString());
     return responseJSON({
       success: false,
-      error: error.toString()
+      error: "Terjadi kesalahan internal saat menyimpan berkas."
     });
   }
 }
 
 /**
- * Handle GET request untuk cek status webhook langsung dari browser
+ * Handle GET request untuk health check minimal (tanpa membocorkan info sensitif)
  */
-function doGet(e) {
+function doGet() {
   return responseJSON({
     status: "online",
-    message: "Google Apps Script Webhook SCD Report PT Bukit Asam (Persero) Tbk. is Active & Ready!",
     timestamp: new Date().toISOString()
   });
 }
@@ -108,9 +134,10 @@ function getOrCreateFolder(parentFolder, folderName) {
 }
 
 /**
- * Helper response JSON
+ * Helper untuk mengembalikan respons JSON
  */
 function responseJSON(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj))
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
 }
