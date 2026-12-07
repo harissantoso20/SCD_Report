@@ -29,9 +29,9 @@ export const evidenceService = {
 
   /**
    * Upload file securely through `/api/upload-evidence` server proxy.
-   * Keeps Google Apps Script URL & shared secret strictly on the server.
+   * Returns `{ fileUrl, folderUrl }` so callers can link directly to the activity folder.
    */
-  uploadFileToGDrive: async (file, metadata = {}) => {
+  uploadFileWithDetailsToGDrive: async (file, metadata = {}) => {
     const { data: sessionData } = await supabase.auth.getSession();
     const accessToken = sessionData?.session?.access_token;
 
@@ -46,7 +46,8 @@ export const evidenceService = {
       base64,
       program: String(metadata.program || ''),
       month: String(metadata.month || ''),
-      year: String(metadata.year || new Date().getFullYear())
+      year: String(metadata.year || new Date().getFullYear()),
+      activityFolder: String(metadata.activityFolder || '')
     };
 
     const response = await fetch('/api/upload-evidence', {
@@ -69,7 +70,59 @@ export const evidenceService = {
       throw new Error(resData?.error || `Upload ke Google Drive gagal (HTTP ${response.status})`);
     }
 
-    return resData.fileUrl;
+    return {
+      fileUrl: resData.fileUrl,
+      folderUrl: resData.folderUrl || ''
+    };
+  },
+
+  /**
+   * Upload file securely through `/api/upload-evidence` server proxy.
+   * Keeps Google Apps Script URL & shared secret strictly on the server.
+   */
+  uploadFileToGDrive: async (file, metadata = {}) => {
+    const result = await evidenceService.uploadFileWithDetailsToGDrive(file, metadata);
+    return result.fileUrl;
+  },
+
+  /**
+   * Organize existing Google Drive files into dedicated per-activity subfolders via `/api/upload-evidence`.
+   * Used to migrate legacy logbook photos so every job has its own neat folder & folderUrl.
+   */
+  organizeActivityFoldersInGDrive: async (items = []) => {
+    if (!Array.isArray(items) || items.length === 0) return [];
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData?.session?.access_token;
+
+    if (!accessToken) {
+      throw new Error('Sesi login tidak ditemukan. Silakan login kembali sebelum merapikan folder.');
+    }
+
+    const response = await fetch('/api/upload-evidence', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`
+      },
+      body: JSON.stringify({
+        action: 'organize_activity_folders',
+        items
+      })
+    });
+
+    let resData = null;
+    try {
+      resData = await response.json();
+    } catch {
+      throw new Error(`Sinkronisasi folder Google Drive gagal (HTTP ${response.status}).`);
+    }
+
+    if (!response.ok || !resData?.success) {
+      throw new Error(resData?.error || `Sinkronisasi folder gagal (HTTP ${response.status}).`);
+    }
+
+    return Array.isArray(resData.results) ? resData.results : [];
   },
 
   saveEvidence: async (globalProgram, targetMonth, targetYear, evidenceItems = []) => {

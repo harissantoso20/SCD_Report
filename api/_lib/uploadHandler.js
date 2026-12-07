@@ -68,6 +68,98 @@ export async function handleUploadEvidenceRequest({ method, headers, body, env =
     };
   }
 
+  // 3b. Mode Rapikan / Migrasi Arsip Foto Lama ke Subfolder Masing-Masing Pekerjaan
+  if (body?.action === 'organize_activity_folders') {
+    const rawItems = Array.isArray(body?.items) ? body.items : [];
+    if (rawItems.length === 0) {
+      return {
+        status: 400,
+        body: { success: false, error: 'Daftar kegiatan untuk dirapikan kosong.' }
+      };
+    }
+    if (rawItems.length > 25) {
+      return {
+        status: 400,
+        body: { success: false, error: 'Maksimal 25 kegiatan per batch sinkronisasi.' }
+      };
+    }
+
+    const sanitizedItems = rawItems.map((it) => ({
+      id: it?.id,
+      program: String(it?.program || 'Umum').trim().slice(0, 150),
+      year: String(it?.year || new Date().getFullYear()).trim().slice(0, 10),
+      month: String(it?.month || 'Lainnya').trim().slice(0, 50),
+      activityFolder: String(it?.activityFolder || '')
+        .replace(/[<>:"/\\|?*\x00-\x1F]/g, '_')
+        .trim()
+        .slice(0, 100),
+      fileIds: Array.isArray(it?.fileIds)
+        ? it.fileIds
+            .map((fid) => String(fid || '').trim())
+            .filter((fid) => /^[a-zA-Z0-9_-]{10,120}$/.test(fid))
+            .slice(0, 50)
+        : []
+    }));
+
+    const orgPayload = {
+      action: 'organize_activity_folders',
+      items: sanitizedItems,
+      requestedBy: auth.user.email || auth.user.id
+    };
+
+    if (gdriveUploadSecret) {
+      orgPayload.uploadSecret = gdriveUploadSecret;
+    }
+
+    try {
+      const response = await fetch(gdriveUploadUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: JSON.stringify(orgPayload)
+      });
+
+      if (!response.ok) {
+        return {
+          status: 502,
+          body: {
+            success: false,
+            error: `Sinkronisasi folder Google Drive gagal (HTTP ${response.status}).`
+          }
+        };
+      }
+
+      const resData = await response.json();
+      if (!resData?.success) {
+        return {
+          status: 502,
+          body: {
+            success: false,
+            error: resData?.error || 'Google Apps Script menolak permintaan sinkronisasi folder. Pastikan kode terbaru sudah di-deploy (New version).'
+          }
+        };
+      }
+
+      return {
+        status: 200,
+        body: {
+          success: true,
+          results: Array.isArray(resData.results) ? resData.results : []
+        }
+      };
+    } catch (err) {
+      console.error('[API Organize] Failed forwarding to GDrive:', err?.message || err);
+      return {
+        status: 502,
+        body: {
+          success: false,
+          error: 'Gagal terhubung ke layanan penyimpanan Google Drive.'
+        }
+      };
+    }
+  }
+
   // 4. Validate payload fields
   const rawBase64 = typeof body?.base64 === 'string' ? body.base64.trim() : '';
   if (!rawBase64) {
@@ -105,6 +197,7 @@ export async function handleUploadEvidenceRequest({ method, headers, body, env =
     program: String(body?.program || 'Umum').trim().slice(0, 150),
     month: String(body?.month || '').trim().slice(0, 50),
     year: String(body?.year || new Date().getFullYear()).trim().slice(0, 10),
+    activityFolder: String(body?.activityFolder || '').replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').trim().slice(0, 100),
     uploadedBy: auth.user.email || auth.user.id
   };
 
@@ -148,7 +241,8 @@ export async function handleUploadEvidenceRequest({ method, headers, body, env =
         success: true,
         fileUrl: resData.fileUrl,
         fileId: resData.fileId,
-        fileName: resData.fileName
+        fileName: resData.fileName,
+        folderUrl: resData.folderUrl || ''
       }
     };
   } catch (err) {
