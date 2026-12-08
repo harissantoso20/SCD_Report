@@ -58,69 +58,6 @@ function doPost(e) {
       }
     }
 
-    // 2b. Mode Rapikan / Migrasi Arsip Foto Lama ke Subfolder Masing-Masing Pekerjaan
-    if (data.action === "organize_activity_folders") {
-      var items = Array.isArray(data.items) ? data.items : [];
-      var rootOrgFolder = getOrCreateFolder(DriveApp.getRootFolder(), "SCD_Report_Evidence");
-      var folderCache = {};
-      var results = [];
-
-      var getCachedSubfolder = function(parentObj, cachePrefix, name) {
-        var key = cachePrefix + "/" + name;
-        if (!folderCache[key]) {
-          folderCache[key] = getOrCreateFolder(parentObj, name);
-        }
-        return folderCache[key];
-      };
-
-      for (var i = 0; i < items.length; i++) {
-        var it = items[i] || {};
-        var itemProg = String(it.program || "Umum").trim().substring(0, 150);
-        var itemYear = String(it.year || new Date().getFullYear()).trim().substring(0, 10);
-        var itemMonth = String(it.month || "Lainnya").trim().substring(0, 50);
-        var itemAct = String(it.activityFolder || ("Kegiatan_" + (it.id || i)))
-          .replace(/[<>:"/\\|?*]/g, "_")
-          .trim()
-          .substring(0, 100);
-
-        var pFolder = getCachedSubfolder(rootOrgFolder, "root", itemProg);
-        var yFolder = getCachedSubfolder(pFolder, "root/" + itemProg, itemYear);
-        var mFolder = getCachedSubfolder(yFolder, "root/" + itemProg + "/" + itemYear, itemMonth);
-        var aFolder = getCachedSubfolder(mFolder, "root/" + itemProg + "/" + itemYear + "/" + itemMonth, itemAct);
-
-        try {
-          aFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-        } catch (shareErr) {
-          Logger.log("Share folder warning: " + shareErr.toString());
-        }
-
-        var fileIds = Array.isArray(it.fileIds) ? it.fileIds : [];
-        var movedCount = 0;
-        for (var j = 0; j < fileIds.length; j++) {
-          var fid = String(fileIds[j] || "").trim();
-          if (!fid) continue;
-          try {
-            var existingFile = DriveApp.getFileById(fid);
-            existingFile.moveTo(aFolder);
-            movedCount++;
-          } catch (moveErr) {
-            Logger.log("Skip move file " + fid + ": " + moveErr.toString());
-          }
-        }
-
-        results.push({
-          id: it.id,
-          folderUrl: aFolder.getUrl(),
-          movedCount: movedCount
-        });
-      }
-
-      return responseJSON({
-        success: true,
-        results: results
-      });
-    }
-
     var fileName = String(data.fileName || ("eviden_" + new Date().getTime() + ".jpg"))
       .replace(/[<>:"/\\|?*]/g, "_")
       .substring(0, 200);

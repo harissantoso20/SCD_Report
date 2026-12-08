@@ -21,7 +21,9 @@ function readJsonBody(req) {
   });
 }
 
-function localApiProxyPlugin(env) {
+function localApiProxyPlugin(mode) {
+  const getFreshEnv = () => ({ ...process.env, ...loadEnv(mode, process.cwd(), '') });
+
   const attachMiddleware = (middlewares) => {
     middlewares.use('/api/gemini', async (req, res) => {
       try {
@@ -30,7 +32,7 @@ function localApiProxyPlugin(env) {
           method: req.method,
           headers: req.headers,
           body,
-          env
+          env: getFreshEnv()
         });
         res.statusCode = result.status;
         res.setHeader('Content-Type', 'application/json');
@@ -50,7 +52,7 @@ function localApiProxyPlugin(env) {
           method: req.method,
           headers: req.headers,
           body,
-          env
+          env: getFreshEnv()
         });
         res.statusCode = result.status;
         res.setHeader('Content-Type', 'application/json');
@@ -77,11 +79,8 @@ function localApiProxyPlugin(env) {
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
-  // Load ALL env vars (including server-only secrets without VITE_) ONLY inside Node dev/preview server
-  const serverEnv = { ...process.env, ...loadEnv(mode, process.cwd(), '') };
-
   return {
-    plugins: [react(), tailwindcss(), localApiProxyPlugin(serverEnv)],
+    plugins: [react(), tailwindcss(), localApiProxyPlugin(mode)],
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version),
     }

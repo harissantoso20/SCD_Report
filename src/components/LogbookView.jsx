@@ -87,8 +87,6 @@ export default function LogbookView({ isViewOnly = false }) {
   const [viewingPhoto, setViewingPhoto] = useState(null); // { url, title }
   const [sqlCopied, setSqlCopied] = useState(false);
   const [showSqlHelp, setShowSqlHelp] = useState(false);
-  const [syncingFolders, setSyncingFolders] = useState(false);
-  const [syncProgress, setSyncProgress] = useState({ done: 0, total: 0 });
 
   // Load Data
   const loadData = async () => {
@@ -201,84 +199,16 @@ export default function LogbookView({ isViewOnly = false }) {
     }
   };
 
-  // Legacy records whose GDrive photos haven't been grouped into a dedicated activity folder yet
-  const unsyncedRecords = useMemo(
-    () => records.filter((r) => logbookService.needsActivityFolderSync(r)),
-    [records]
-  );
-
-  const applyFolderMapToState = (folderMap) => {
-    if (!folderMap || Object.keys(folderMap).length === 0) return;
-    setRecords((prev) =>
-      prev.map((rec) => {
-        const fUrl = folderMap[String(rec.id)];
-        if (!fUrl || !Array.isArray(rec.foto_dokumentasi)) return rec;
-        return {
-          ...rec,
-          foto_dokumentasi: rec.foto_dokumentasi.map((p) =>
-            typeof p === 'string'
-              ? { url: p, folderUrl: fUrl, name: 'Foto Kegiatan' }
-              : { ...p, folderUrl: fUrl }
-          )
-        };
-      })
-    );
-  };
-
-  // Manual 1-click organize all legacy photos into per-activity GDrive folders
-  const handleSyncLegacyFolders = async () => {
-    if (syncingFolders || unsyncedRecords.length === 0) return;
-    setSyncingFolders(true);
-    setSyncProgress({ done: 0, total: unsyncedRecords.length });
-    try {
-      const { updatedCount, folderMap } = await logbookService.syncLegacyPhotoFolders(
-        unsyncedRecords,
-        (prog) => setSyncProgress(prog)
-      );
-      applyFolderMapToState(folderMap);
-      alert(`Berhasil merapikan ${updatedCount} folder pekerjaan di Google Drive! Sekarang ekspor Excel akan langsung menampilkan link folder.`);
-    } catch (err) {
-      alert(err?.message || 'Gagal merapikan folder Google Drive. Pastikan Google Apps Script sudah di-update (New version).');
-    } finally {
-      setSyncingFolders(false);
-    }
-  };
-
-  // Export to XLSX (Excel) — auto-organizes legacy folders first if needed
-  const handleExportXLSX = async () => {
+  // Export to XLSX (Excel)
+  const handleExportXLSX = () => {
     if (!filteredRecords.length) {
       alert('Tidak ada data yang dapat diekspor.');
       return;
     }
 
-    let freshFolderMap = {};
-    const pendingInFilter = !isViewOnly
-      ? filteredRecords.filter((r) => logbookService.needsActivityFolderSync(r))
-      : [];
-
-    if (pendingInFilter.length > 0 && !syncingFolders) {
-      setSyncingFolders(true);
-      setSyncProgress({ done: 0, total: pendingInFilter.length });
-      try {
-        const syncRes = await logbookService.syncLegacyPhotoFolders(
-          pendingInFilter,
-          (prog) => setSyncProgress(prog)
-        );
-        freshFolderMap = syncRes.folderMap || {};
-        applyFolderMapToState(freshFolderMap);
-      } catch (err) {
-        console.warn('Auto folder sync skipped during XLSX export:', err?.message);
-      } finally {
-        setSyncingFolders(false);
-      }
-    }
-
     const dataToExport = filteredRecords.map((r, index) => {
       const photosArr = Array.isArray(r.foto_dokumentasi) ? r.foto_dokumentasi : [];
-      const folderUrl =
-        freshFolderMap[String(r.id)] ||
-        photosArr.find((p) => typeof p === 'object' && p?.folderUrl)?.folderUrl ||
-        '';
+      const folderUrl = photosArr.find((p) => typeof p === 'object' && p?.folderUrl)?.folderUrl || '';
       const photoUrls = photosArr
         .map((p) => (typeof p === 'string' ? p : (p?.url || '')))
         .filter((u) => u && u.startsWith('http'));
@@ -308,10 +238,7 @@ export default function LogbookView({ isViewOnly = false }) {
     filteredRecords.forEach((r, index) => {
       const rowIdx = index + 1; // row 0 adalah header
       const photosArr = Array.isArray(r.foto_dokumentasi) ? r.foto_dokumentasi : [];
-      const folderUrl =
-        freshFolderMap[String(r.id)] ||
-        photosArr.find((p) => typeof p === 'object' && p?.folderUrl)?.folderUrl ||
-        '';
+      const folderUrl = photosArr.find((p) => typeof p === 'object' && p?.folderUrl)?.folderUrl || '';
       const firstPhotoUrl = photosArr
         .map((p) => (typeof p === 'string' ? p : (p?.url || '')))
         .find((u) => u && u.startsWith('http')) || '';
@@ -709,33 +636,15 @@ GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO authenticated, service_role;`;
             </div>
           </div>
 
-          {/* Tombol Download & Sinkronisasi Folder Sejajar Filter */}
-          <div className="flex flex-wrap items-center gap-2 self-end xl:self-end shrink-0 pt-1 xl:pt-0">
-            {!isViewOnly && unsyncedRecords.length > 0 && (
-              <button
-                type="button"
-                onClick={handleSyncLegacyFolders}
-                disabled={syncingFolders}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 disabled:opacity-60 border border-blue-300 text-[#1e3a8a] rounded-lg text-xs font-bold shadow-xs transition-all cursor-pointer"
-                title="Kelompokkan foto-foto lama di Google Drive ke dalam subfolder masing-masing pekerjaan"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 text-blue-700 ${syncingFolders ? 'animate-spin' : ''}`} />
-                <span>
-                  {syncingFolders
-                    ? `Merapikan (${syncProgress.done}/${syncProgress.total})...`
-                    : `Rapikan Folder Lama (${unsyncedRecords.length})`}
-                </span>
-              </button>
-            )}
-
+          {/* Tombol Download Sejajar Filter */}
+          <div className="flex items-center gap-2 self-end xl:self-end shrink-0 pt-1 xl:pt-0">
             <button
               onClick={handleExportXLSX}
-              disabled={syncingFolders}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-60 border border-emerald-300 text-emerald-800 rounded-lg text-xs font-bold shadow-xs transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 rounded-lg text-xs font-bold shadow-xs transition-all cursor-pointer"
               title="Unduh data sesuai filter yang dipilih (.xlsx)"
             >
               <Download className="w-3.5 h-3.5 text-emerald-600" />
-              <span>{syncingFolders ? 'Merapikan & Unduh...' : 'Download XLSX'}</span>
+              <span>Download XLSX</span>
             </button>
 
             <button

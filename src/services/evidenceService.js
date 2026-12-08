@@ -85,46 +85,6 @@ export const evidenceService = {
     return result.fileUrl;
   },
 
-  /**
-   * Organize existing Google Drive files into dedicated per-activity subfolders via `/api/upload-evidence`.
-   * Used to migrate legacy logbook photos so every job has its own neat folder & folderUrl.
-   */
-  organizeActivityFoldersInGDrive: async (items = []) => {
-    if (!Array.isArray(items) || items.length === 0) return [];
-
-    const { data: sessionData } = await supabase.auth.getSession();
-    const accessToken = sessionData?.session?.access_token;
-
-    if (!accessToken) {
-      throw new Error('Sesi login tidak ditemukan. Silakan login kembali sebelum merapikan folder.');
-    }
-
-    const response = await fetch('/api/upload-evidence', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${accessToken}`
-      },
-      body: JSON.stringify({
-        action: 'organize_activity_folders',
-        items
-      })
-    });
-
-    let resData = null;
-    try {
-      resData = await response.json();
-    } catch {
-      throw new Error(`Sinkronisasi folder Google Drive gagal (HTTP ${response.status}).`);
-    }
-
-    if (!response.ok || !resData?.success) {
-      throw new Error(resData?.error || `Sinkronisasi folder gagal (HTTP ${response.status}).`);
-    }
-
-    return Array.isArray(resData.results) ? resData.results : [];
-  },
-
   saveEvidence: async (globalProgram, targetMonth, targetYear, evidenceItems = []) => {
     // 1. Upload any new files to Google Drive
     const finalUrls = [];
