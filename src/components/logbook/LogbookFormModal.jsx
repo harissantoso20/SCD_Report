@@ -18,6 +18,22 @@ const CATEGORIES = [
   'Lainnya'
 ];
 
+const PIC_OPTIONS = [
+  'Maestoso Besto',
+  'Haris Santoso',
+  'Dian Adi Saputra',
+  'Jarot Kisworo',
+  'Prissilia Ayu Rahmawati',
+  'Lenny Olivia'
+];
+
+const normalizePicName = (val) => {
+  const raw = (val || '').trim();
+  if (!raw) return '';
+  const matched = PIC_OPTIONS.find((opt) => opt.toLowerCase() === raw.toLowerCase());
+  return matched || raw;
+};
+
 const STATUS_OPTIONS = [
   { value: 'Selesai', label: 'Selesai', color: 'bg-emerald-50 text-emerald-700 border-emerald-300' },
   { value: 'Berjalan', label: 'Berjalan (In Progress)', color: 'bg-amber-50 text-amber-700 border-amber-300' },
@@ -120,7 +136,7 @@ export default function LogbookFormModal({ initialData, onClose, onSave }) {
     kategori: initialData?.kategori || 'Pekerjaan Teknis/Lapangan',
     judul: initialData?.judul || '',
     lokasi: initialData?.lokasi || '',
-    pic_nama: initialData?.pic_nama || '',
+    pic_nama: normalizePicName(initialData?.pic_nama),
     kelompok_binaan: initialData?.kelompok_binaan || initialData?.ketua_kelompok || initialData?.pihak_terlibat || '',
     ketua_kelompok: initialData?.kelompok_binaan || initialData?.ketua_kelompok || initialData?.pihak_terlibat || '',
     stakeholder: initialData?.stakeholder || initialData?.tim_pendamping || '',
@@ -453,14 +469,22 @@ export default function LogbookFormModal({ initialData, onClose, onSave }) {
                   <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider mb-1">
                     Nama PIC Lapangan <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="text"
+                  <select
                     value={formData.pic_nama}
                     onChange={(e) => handleChange('pic_nama', e.target.value)}
-                    placeholder="Nama PIC penanggung jawab"
-                    className="w-full px-3 py-1.5 text-xs bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none font-medium"
+                    className="w-full px-3 py-1.5 text-xs bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none font-medium text-gray-800 cursor-pointer"
                     required
-                  />
+                  >
+                    <option value="">-- Pilih Nama PIC --</option>
+                    {formData.pic_nama && !PIC_OPTIONS.includes(formData.pic_nama) && (
+                      <option value={formData.pic_nama}>{formData.pic_nama}</option>
+                    )}
+                    {PIC_OPTIONS.map((pic) => (
+                      <option key={pic} value={pic}>
+                        {pic}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 {/* Kolom 2 (Tengah): Kelompok Binaan */}

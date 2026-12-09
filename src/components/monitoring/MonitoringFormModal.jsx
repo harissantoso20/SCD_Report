@@ -10,6 +10,22 @@ import SignaturePadModal from './SignaturePadModal';
 
 const DAYS_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
+const PIC_OPTIONS = [
+  'Maestoso Besto',
+  'Haris Santoso',
+  'Dian Adi Saputra',
+  'Jarot Kisworo',
+  'Prissilia Ayu Rahmawati',
+  'Lenny Olivia'
+];
+
+const normalizePicName = (val) => {
+  const raw = (val || '').trim();
+  if (!raw) return '';
+  const matched = PIC_OPTIONS.find((opt) => opt.toLowerCase() === raw.toLowerCase());
+  return matched || raw;
+};
+
 const GDriveBadge = () => (
   <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
     <svg viewBox="0 0 87.3 78" className="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg">
@@ -54,7 +70,7 @@ export default function MonitoringFormModal({ initialData, onClose, onSave }) {
     program: initialData?.program || '',
     lokasi: initialData?.lokasi || '',
     keterangan: initialData?.keterangan || '',
-    pic_sustainability: initialData?.pic_sustainability || '',
+    pic_sustainability: normalizePicName(initialData?.pic_sustainability),
     penerima_manfaat: initialData?.penerima_manfaat || '',
     ttd_pic: initialData?.ttd_pic || '',
     ttd_penerima: initialData?.ttd_penerima || '',
@@ -639,13 +655,21 @@ export default function MonitoringFormModal({ initialData, onClose, onSave }) {
               <label className="block text-xs font-bold text-gray-700">
                 PIC Sustainability PTBA
               </label>
-              <input
-                type="text"
-                placeholder="Nama PIC Sustainability PTBA"
+              <select
                 value={formData.pic_sustainability}
                 onChange={(e) => setFormData({ ...formData, pic_sustainability: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]"
-              />
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#1e3a8a] font-medium text-gray-800 cursor-pointer"
+              >
+                <option value="">-- Pilih Nama PIC Sustainability PTBA --</option>
+                {formData.pic_sustainability && !PIC_OPTIONS.includes(formData.pic_sustainability) && (
+                  <option value={formData.pic_sustainability}>{formData.pic_sustainability}</option>
+                )}
+                {PIC_OPTIONS.map((pic) => (
+                  <option key={pic} value={pic}>
+                    {pic}
+                  </option>
+                ))}
+              </select>
               <span className="text-[11px] text-gray-500 block">
                 Pihak penanggung jawab monitoring PTBA
               </span>
