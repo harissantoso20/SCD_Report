@@ -64,6 +64,7 @@ export default function LogbookView({ isViewOnly = false }) {
   const [loading, setLoading] = useState(true);
   const [storageSource, setStorageSource] = useState('cloud');
   const [isCloudReady, setIsCloudReady] = useState(true);
+  const [cloudStatusReason, setCloudStatusReason] = useState(null);
   const [cloudErrorMsg, setCloudErrorMsg] = useState(null);
   const [needsMigration, setNeedsMigration] = useState(false);
 
@@ -94,6 +95,7 @@ export default function LogbookView({ isViewOnly = false }) {
     try {
       const status = await logbookService.checkTableStatus();
       setIsCloudReady(status.isCloudReady);
+      setCloudStatusReason(status.reason || null);
       setNeedsMigration(Boolean(status.needsMigration));
       if (!status.isCloudReady || status.needsMigration) {
         setCloudErrorMsg(status.error);
@@ -341,10 +343,11 @@ ADD COLUMN IF NOT EXISTS ketua_kelompok VARCHAR(150),
 ADD COLUMN IF NOT EXISTS stakeholder TEXT,
 ADD COLUMN IF NOT EXISTS jumlah_peserta INTEGER DEFAULT 0;
 
--- RLS & Grants Keamanan
+-- RLS & Grants Keamanan (Hanya pengguna login / authenticated)
 ALTER TABLE public."SCD_Report_Logbook" ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow public read access on Logbook" ON public."SCD_Report_Logbook";
-CREATE POLICY "Allow public read access on Logbook" ON public."SCD_Report_Logbook" FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Allow authenticated read on SCD_Report_Logbook" ON public."SCD_Report_Logbook";
+CREATE POLICY "Allow authenticated read on SCD_Report_Logbook" ON public."SCD_Report_Logbook" FOR SELECT TO authenticated USING (true);
 
 DROP POLICY IF EXISTS "Allow authenticated insert on Logbook" ON public."SCD_Report_Logbook";
 CREATE POLICY "Allow authenticated insert on Logbook" ON public."SCD_Report_Logbook" FOR INSERT TO authenticated WITH CHECK (auth.jwt() ->> 'email' NOT IN ('apurnomo@bukitasam.co.id', 'santoso.official03@gmail.com', 'listati@bukitasam.co.id'));
@@ -355,10 +358,9 @@ CREATE POLICY "Allow authenticated update on Logbook" ON public."SCD_Report_Logb
 DROP POLICY IF EXISTS "Allow authenticated delete on Logbook" ON public."SCD_Report_Logbook";
 CREATE POLICY "Allow authenticated delete on Logbook" ON public."SCD_Report_Logbook" FOR DELETE TO authenticated USING (auth.jwt() ->> 'email' NOT IN ('apurnomo@bukitasam.co.id', 'santoso.official03@gmail.com', 'listati@bukitasam.co.id'));
 
-GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
-GRANT SELECT ON public."SCD_Report_Logbook" TO anon;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public."SCD_Report_Logbook" TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public."SCD_Report_Logbook" TO service_role;
+REVOKE ALL ON public."SCD_Report_Logbook" FROM anon;
+GRANT USAGE ON SCHEMA public TO authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public."SCD_Report_Logbook" TO authenticated, service_role;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO authenticated, service_role;`;
 
     navigator.clipboard.writeText(sqlText);
@@ -370,7 +372,7 @@ GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO authenticated, service_role;`;
     <div className="space-y-6 pb-12 animate-fadeIn">
 
       {/* Cloud Sync Status Banner */}
-      {!isCloudReady && (
+      {!isCloudReady && cloudStatusReason === 'missing_table' && (
         <div className="bg-rose-50 border border-rose-300 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
@@ -396,6 +398,31 @@ GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO authenticated, service_role;`;
               {showSqlHelp ? 'Tutup Panduan' : 'Lihat Panduan'}
             </button>
           </div>
+        </div>
+      )}
+
+      {!isCloudReady && cloudStatusReason !== 'missing_table' && (
+        <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <h4 className="text-sm font-bold text-amber-900">
+                {cloudStatusReason === 'auth'
+                  ? 'Sesi Autentikasi Cloud Perlu Disegarkan'
+                  : 'Koneksi ke Server Cloud Supabase Terputus Sementara'}
+              </h4>
+              <p className="text-xs text-amber-800 mt-0.5">
+                {cloudErrorMsg || 'Menampilkan data cadangan lokal sementara.'}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={loadData}
+            className="px-3 py-1.5 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-lg flex items-center gap-1.5 transition-colors shadow-xs shrink-0 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Coba Lagi</span>
+          </button>
         </div>
       )}
 

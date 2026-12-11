@@ -169,16 +169,63 @@ export const logbookService = {
    */
   checkTableStatus: async () => {
     try {
-      const { data, error } = await supabase
+      await supabase.auth.getSession();
+
+      let { error } = await supabase
         .from('SCD_Report_Logbook')
         .select('id')
         .limit(1);
 
-      if (error) {
-        if (error.code === '42P01' || error.message?.includes('does not exist')) {
-          return { isCloudReady: false, needsMigration: false, error: 'Tabel "SCD_Report_Logbook" belum dibuat di Supabase.' };
+      // Auto-refresh JWT once if token expired (e.g. tab left open overnight after RLS hardening)
+      if (
+        error &&
+        (error.code === '42501' ||
+          error.code === 'PGRST301' ||
+          /jwt|permission denied|unauthorized/i.test(error.message || ''))
+      ) {
+        const { data: refreshed } = await supabase.auth.refreshSession();
+        if (refreshed?.session) {
+          const retry = await supabase
+            .from('SCD_Report_Logbook')
+            .select('id')
+            .limit(1);
+          error = retry.error;
         }
-        return { isCloudReady: false, needsMigration: false, error: error.message };
+      }
+
+      if (error) {
+        if (
+          error.code === '42P01' ||
+          error.code === 'PGRST205' ||
+          /does not exist|schema cache/i.test(error.message || '')
+        ) {
+          return {
+            isCloudReady: false,
+            reason: 'missing_table',
+            needsMigration: false,
+            error: 'Tabel "SCD_Report_Logbook" belum dibuat di Supabase.'
+          };
+        }
+
+        if (
+          error.code === '42501' ||
+          error.code === 'PGRST301' ||
+          /jwt|permission denied|unauthorized/i.test(error.message || '')
+        ) {
+          return {
+            isCloudReady: false,
+            reason: 'auth',
+            needsMigration: false,
+            error: 'Sesi login Anda telah kedaluwarsa atau belum terautentikasi ke Supabase. Silakan klik Logout lalu Login kembali.'
+          };
+        }
+
+        return {
+          isCloudReady: false,
+          reason: 'network',
+          needsMigration: false,
+          error: error.message || 'Gagal menjangkau server Supabase.'
+        };
       }
 
       // Check if schema has columns items and kelompok_binaan
@@ -190,14 +237,20 @@ export const logbookService = {
       if (colError && (colError.code === 'PGRST204' || colError.code === '42703' || colError.message?.includes('column'))) {
         return { 
           isCloudReady: true, 
+          reason: null,
           needsMigration: true, 
           error: 'Kolom baru (items, kelompok_binaan, dll.) belum dimigrasi di tabel Supabase. Sistem saat ini beroperasi dengan mode kompatibilitas aman.' 
         };
       }
 
-      return { isCloudReady: true, needsMigration: false, error: null };
+      return { isCloudReady: true, reason: null, needsMigration: false, error: null };
     } catch (err) {
-      return { isCloudReady: false, needsMigration: false, error: err.message };
+      return {
+        isCloudReady: false,
+        reason: 'network',
+        needsMigration: false,
+        error: err.message || 'Koneksi jaringan ke Supabase terputus.'
+      };
     }
   },
 
@@ -207,11 +260,29 @@ export const logbookService = {
    */
   fetchRecords: async () => {
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('SCD_Report_Logbook')
         .select('*')
         .order('tanggal', { ascending: false })
         .order('id', { ascending: false });
+
+      if (
+        error &&
+        (error.code === '42501' ||
+          error.code === 'PGRST301' ||
+          /jwt|permission denied|unauthorized/i.test(error.message || ''))
+      ) {
+        const { data: refreshed } = await supabase.auth.refreshSession();
+        if (refreshed?.session) {
+          const retry = await supabase
+            .from('SCD_Report_Logbook')
+            .select('*')
+            .order('tanggal', { ascending: false })
+            .order('id', { ascending: false });
+          data = retry.data;
+          error = retry.error;
+        }
+      }
 
       const localData = getLocalRecords();
 

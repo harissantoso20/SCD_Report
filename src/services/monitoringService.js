@@ -165,10 +165,28 @@ export const monitoringService = {
    */
   checkTableStatus: async () => {
     try {
-      const { data, error } = await supabase
+      await supabase.auth.getSession();
+
+      let { error } = await supabase
         .from('SCD_Report_Monitoring')
         .select('id')
         .limit(1);
+
+      if (
+        error &&
+        (error.code === '42501' ||
+          error.code === 'PGRST301' ||
+          /jwt|permission denied|unauthorized/i.test(error.message || ''))
+      ) {
+        const { data: refreshed } = await supabase.auth.refreshSession();
+        if (refreshed?.session) {
+          const retry = await supabase
+            .from('SCD_Report_Monitoring')
+            .select('id')
+            .limit(1);
+          error = retry.error;
+        }
+      }
 
       if (error) {
         return { isCloudReady: false, error: error.message, code: error.code };
@@ -185,11 +203,29 @@ export const monitoringService = {
    */
   fetchRecords: async () => {
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('SCD_Report_Monitoring')
         .select('*')
         .order('tanggal', { ascending: false })
         .order('id', { ascending: false });
+
+      if (
+        error &&
+        (error.code === '42501' ||
+          error.code === 'PGRST301' ||
+          /jwt|permission denied|unauthorized/i.test(error.message || ''))
+      ) {
+        const { data: refreshed } = await supabase.auth.refreshSession();
+        if (refreshed?.session) {
+          const retry = await supabase
+            .from('SCD_Report_Monitoring')
+            .select('*')
+            .order('tanggal', { ascending: false })
+            .order('id', { ascending: false });
+          data = retry.data;
+          error = retry.error;
+        }
+      }
 
       const localData = getLocalRecords();
 
