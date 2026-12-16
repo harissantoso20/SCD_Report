@@ -28,9 +28,13 @@ const useAppStore = create((set, get) => ({
   initializeAuth: () => {
     authService.initializeAuth((session) => {
       const user = session?.user ?? null;
-      const assignedProgram = user?.user_metadata?.program || null;
+      const role = (user?.app_metadata?.role || user?.user_metadata?.role || '').trim().toLowerCase();
+      const rawProgram = user?.app_metadata?.program || user?.user_metadata?.program || null;
+      const assignedProgram = role && role !== 'binaan' ? null : rawProgram;
       const currentTab = get().activeTab || getTabFromUrl();
-      const targetTab = assignedProgram ? 'Data Entry' : currentTab;
+      const isSuperAdmin = (user?.email || '').trim().toLowerCase() === 'comdevptba@gmail.com';
+      const safeTab = currentTab === 'Kelola Akun' && !isSuperAdmin ? 'Home' : currentTab;
+      const targetTab = assignedProgram ? 'Data Entry' : safeTab;
       syncUrlWithTab(targetTab, true);
       set({ 
         user, 
@@ -45,9 +49,13 @@ const useAppStore = create((set, get) => ({
   login: async (email, password) => {
     const { data, error } = await authService.login(email, password);
     if (!error && data?.user) {
-      const assignedProgram = data.user.user_metadata?.program || null;
+      const role = (data.user.app_metadata?.role || data.user.user_metadata?.role || '').trim().toLowerCase();
+      const rawProgram = data.user.app_metadata?.program || data.user.user_metadata?.program || null;
+      const assignedProgram = role && role !== 'binaan' ? null : rawProgram;
       const currentTab = get().activeTab || getTabFromUrl();
-      const targetTab = assignedProgram ? 'Data Entry' : (currentTab !== 'Home' ? currentTab : 'Home');
+      const isSuperAdmin = (data.user.email || '').trim().toLowerCase() === 'comdevptba@gmail.com';
+      const safeTab = currentTab === 'Kelola Akun' && !isSuperAdmin ? 'Home' : currentTab;
+      const targetTab = assignedProgram ? 'Data Entry' : (safeTab !== 'Home' ? safeTab : 'Home');
       syncUrlWithTab(targetTab, true);
       set({ 
         user: data.user,

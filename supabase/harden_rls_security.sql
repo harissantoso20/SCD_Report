@@ -87,7 +87,7 @@ BEGIN
             'santoso.official03@gmail.com',
             'listati@bukitasam.co.id'
           )
-          AND lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'role', '')) NOT IN ('eksekutif', 'view_only')
+          AND lower(coalesce(auth.jwt() -> 'app_metadata' ->> 'role', auth.jwt() -> 'user_metadata' ->> 'role', '')) NOT IN ('eksekutif', 'view_only')
         );
         $p$,
         'Allow admin insert on ' || tbl,
@@ -104,7 +104,7 @@ BEGIN
             'santoso.official03@gmail.com',
             'listati@bukitasam.co.id'
           )
-          AND lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'role', '')) NOT IN ('eksekutif', 'view_only')
+          AND lower(coalesce(auth.jwt() -> 'app_metadata' ->> 'role', auth.jwt() -> 'user_metadata' ->> 'role', '')) NOT IN ('eksekutif', 'view_only')
         )
         WITH CHECK (
           lower(coalesce(auth.jwt() ->> 'email', '')) NOT IN (
@@ -112,7 +112,7 @@ BEGIN
             'santoso.official03@gmail.com',
             'listati@bukitasam.co.id'
           )
-          AND lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'role', '')) NOT IN ('eksekutif', 'view_only')
+          AND lower(coalesce(auth.jwt() -> 'app_metadata' ->> 'role', auth.jwt() -> 'user_metadata' ->> 'role', '')) NOT IN ('eksekutif', 'view_only')
         );
         $p$,
         'Allow admin update on ' || tbl,
@@ -129,7 +129,7 @@ BEGIN
             'santoso.official03@gmail.com',
             'listati@bukitasam.co.id'
           )
-          AND lower(coalesce(auth.jwt() -> 'user_metadata' ->> 'role', '')) NOT IN ('eksekutif', 'view_only')
+          AND lower(coalesce(auth.jwt() -> 'app_metadata' ->> 'role', auth.jwt() -> 'user_metadata' ->> 'role', '')) NOT IN ('eksekutif', 'view_only')
         );
         $p$,
         'Allow admin delete on ' || tbl,

@@ -54,7 +54,10 @@ const DashboardView = lazy(() => import('./components/DashboardView'));
 const DataEntryView = lazy(() => import('./components/DataEntryView'));
 const MonitoringView = lazy(() => import('./components/MonitoringView'));
 const LogbookView = lazy(() => import('./components/LogbookView'));
+const AccountManagementView = lazy(() => import('./components/AccountManagementView'));
 import LoginView from './components/LoginView';
+
+const SUPER_ADMIN_EMAIL = 'comdevptba@gmail.com';
 
 export default function App() {
   const activeTab = useAppStore((state) => state.activeTab);
@@ -76,18 +79,36 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [initializeAuth, setActiveTab]);
 
-  // View-only / Eksekutif users (Akses: Hanya Home & Dashboard)
+  // Super Admin (Akses khusus menu Kelola Akun)
+  const isSuperAdmin = Boolean(
+    user && (user.email || '').trim().toLowerCase() === SUPER_ADMIN_EMAIL
+  );
+
+  // View-only / Eksekutif users (Akses: Hanya melihat tanpa tambah/edit/hapus)
   const viewOnlyEmails = [
     'apurnomo@bukitasam.co.id',
     'santoso.official03@gmail.com',
     'listati@bukitasam.co.id'
   ];
-  
-  const isViewOnly = user && (
-    viewOnlyEmails.includes(user.email) ||
-    user.user_metadata?.role === 'eksekutif' ||
-    user.user_metadata?.role === 'view_only'
+
+  const explicitUserRole = (
+    user?.app_metadata?.role ||
+    user?.user_metadata?.role ||
+    ''
+  ).trim().toLowerCase();
+
+  const isViewOnly = Boolean(
+    user &&
+    !isSuperAdmin &&
+    (explicitUserRole === 'eksekutif' ||
+      explicitUserRole === 'view_only' ||
+      (!explicitUserRole && viewOnlyEmails.includes((user.email || '').trim().toLowerCase())))
   );
+
+  const userAssignedProgram =
+    explicitUserRole && explicitUserRole !== 'binaan'
+      ? null
+      : (user?.app_metadata?.program || user?.user_metadata?.program || null);
 
   if (isAuthLoading) {
     return (
@@ -151,17 +172,30 @@ export default function App() {
                   Data Entry
                 </button>
               )}
+              {isSuperAdmin && (
+                <button 
+                  onClick={() => setActiveTab("Kelola Akun")}
+                  className={`transition-colors ${activeTab === "Kelola Akun" ? "text-[#1e3a8a] border-b-2 border-[#1e3a8a] pb-1" : "text-gray-400 hover:text-[#1e3a8a]"}`}
+                >
+                  Kelola Akun
+                </button>
+              )}
               <div className="w-[1px] h-6 bg-gray-300 mx-1 hidden md:block"></div>
               <div className="hidden lg:flex items-center gap-1.5 text-xs text-gray-500 font-normal normal-case">
                 <span className="truncate max-w-[180px] text-gray-600 font-medium">{user.email}</span>
+                {isSuperAdmin && (
+                  <span className="text-[10px] bg-indigo-50 text-indigo-800 border border-indigo-200 px-2 py-0.5 rounded font-bold uppercase">
+                    Admin
+                  </span>
+                )}
                 {isViewOnly && (
                   <span className="text-[10px] bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded font-bold uppercase">
                     Eksekutif
                   </span>
                 )}
-                {user.user_metadata?.program && (
+                {userAssignedProgram && (
                   <span className="text-[10px] bg-blue-50 text-[#1e3a8a] border border-blue-200 px-2 py-0.5 rounded font-bold uppercase">
-                    {user.user_metadata.program}
+                    {userAssignedProgram}
                   </span>
                 )}
               </div>
@@ -190,6 +224,13 @@ export default function App() {
               <div className="flex flex-col items-center justify-center h-64 text-center">
                 <h2 className="text-xl font-bold text-gray-700">Akses Ditolak</h2>
                 <p className="text-gray-500 mt-2">Akun Eksekutif hanya memiliki izin untuk melihat data (View Only).</p>
+              </div>
+            )}
+            {activeTab === "Kelola Akun" && isSuperAdmin && <AccountManagementView />}
+            {activeTab === "Kelola Akun" && !isSuperAdmin && (
+              <div className="flex flex-col items-center justify-center h-64 text-center">
+                <h2 className="text-xl font-bold text-gray-700">Akses Ditolak</h2>
+                <p className="text-gray-500 mt-2">Menu Kelola Akun hanya dapat diakses oleh Super Admin ({SUPER_ADMIN_EMAIL}).</p>
               </div>
             )}
           </Suspense>

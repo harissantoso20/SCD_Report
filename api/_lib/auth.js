@@ -3,20 +3,42 @@
  * Ensures only authenticated MORA SCD users can invoke serverless API endpoints.
  */
 
-const VIEW_ONLY_EMAILS = new Set([
+export const SUPER_ADMIN_EMAIL = 'comdevptba@gmail.com';
+
+export const VIEW_ONLY_EMAILS = new Set([
   'apurnomo@bukitasam.co.id',
   'santoso.official03@gmail.com',
   'listati@bukitasam.co.id'
 ]);
 
 /**
+ * Check if an authenticated Supabase user is the designated Super Admin.
+ */
+export function isSuperAdminUser(user) {
+  if (!user) return false;
+  return (user.email || '').trim().toLowerCase() === SUPER_ADMIN_EMAIL;
+}
+
+/**
  * Check if an authenticated Supabase user has view-only / executive restrictions.
+ * Honors explicit role metadata ('admin' | 'binaan' | 'eksekutif' | 'view_only') first,
+ * then falls back to legacy VIEW_ONLY_EMAILS.
  */
 export function isViewOnlyUser(user) {
   if (!user) return true;
+  if (isSuperAdminUser(user)) return false;
+
+  const explicitRole = (
+    user.app_metadata?.role ||
+    user.user_metadata?.role ||
+    ''
+  ).trim().toLowerCase();
+
+  if (explicitRole === 'eksekutif' || explicitRole === 'view_only') return true;
+  if (explicitRole === 'admin' || explicitRole === 'binaan') return false;
+
   const email = (user.email || '').trim().toLowerCase();
-  const role = (user.user_metadata?.role || '').trim().toLowerCase();
-  return VIEW_ONLY_EMAILS.has(email) || role === 'eksekutif' || role === 'view_only';
+  return VIEW_ONLY_EMAILS.has(email);
 }
 
 /**

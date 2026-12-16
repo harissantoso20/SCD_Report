@@ -1,3 +1,4 @@
 /api/gemini /.netlify/functions/gemini 200
 /api/upload-evidence /.netlify/functions/upload-evidence 200
+/api/users /.netlify/functions/users 200
 /* /index.html 200

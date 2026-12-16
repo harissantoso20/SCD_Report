@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import pkg from './package.json'
 import { handleGeminiRequest } from './api/_lib/geminiHandler.js'
 import { handleUploadEvidenceRequest } from './api/_lib/uploadHandler.js'
+import { handleUsersRequest } from './api/_lib/usersHandler.js'
 
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
@@ -62,6 +63,26 @@ function localApiProxyPlugin(mode) {
         res.statusCode = 400;
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify({ success: false, error: 'Permintaan unggah tidak valid.' }));
+      }
+    });
+
+    middlewares.use('/api/users', async (req, res) => {
+      try {
+        const body = req.method === 'POST' ? await readJsonBody(req) : {};
+        const result = await handleUsersRequest({
+          method: req.method,
+          headers: req.headers,
+          body,
+          env: getFreshEnv()
+        });
+        res.statusCode = result.status;
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(JSON.stringify(result.body));
+      } catch (err) {
+        res.statusCode = 400;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ success: false, error: 'Permintaan kelola akun tidak valid.' }));
       }
     });
   };

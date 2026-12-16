@@ -12,7 +12,8 @@ export const TAB_PATH_MAP = {
   'Dashboard': '/dashboard',
   'Log Book': '/logbook',
   'Monitoring': '/monitoring',
-  'Data Entry': '/data-entry'
+  'Data Entry': '/data-entry',
+  'Kelola Akun': '/kelola-akun'
 };
 
 export const PATH_TAB_MAP = {
@@ -21,7 +22,8 @@ export const PATH_TAB_MAP = {
   '/dashboard': 'Dashboard',
   '/logbook': 'Log Book',
   '/monitoring': 'Monitoring',
-  '/data-entry': 'Data Entry'
+  '/data-entry': 'Data Entry',
+  '/kelola-akun': 'Kelola Akun'
 };
 
 /**
