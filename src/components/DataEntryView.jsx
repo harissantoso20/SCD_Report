@@ -29,9 +29,9 @@ export default function DataEntryView() {
   }, [fetchData]);
   
   const monthLabels = React.useMemo(() => {
-    if (!selectedDate) return { prev: "...", next: "..." };
+    if (!selectedDate) return { current: "...", next: "..." };
     const d = new Date(selectedDate);
-    if (isNaN(d)) return { prev: "...", next: "..." };
+    if (isNaN(d)) return { current: "...", next: "..." };
     const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"];
     const currentMonthIndex = d.getMonth();
     return { 

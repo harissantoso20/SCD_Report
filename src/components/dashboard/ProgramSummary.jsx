@@ -1,14 +1,100 @@
 import React from 'react';
 import useAppStore from '../../store/useAppStore';
 
-import { MapPin, Users, CheckCircle, TrendingUp, TableIcon, Paperclip, Plus } from '../Icons';
+import { MapPin, Users, CheckCircle, TrendingUp, TableIcon, Paperclip } from '../Icons';
 import EvidenceGallery from './EvidenceGallery';
 
+/**
+ * Merender teks Progress / Rencana Kerja menjadi daftar poin vertikal yang rapi & mudah dibaca.
+ * Mendukung:
+ * - Baris yang dipisahkan Enter (\n) -> otomatis diberi pointer bullet ke bawah
+ * - Penomoran utama (1. / 2. / 3.)
+ * - Sub-poin (- / • dengan spasi di awal atau berada di bawah penomoran utama)
+ * - Data lama yang sempat tersimpan satu baris dengan pola "1. ... - ... 2. ..."
+ */
+function FormattedProgressList({ text, emptyText }) {
+  const raw = typeof text === 'string' ? text.trim() : '';
+  if (!raw || raw === '-') {
+    return <p className="text-gray-400 italic">{emptyText}</p>;
+  }
+
+  // Pecah per baris Enter; jika data lama belum memiliki \n tapi punya pola "1. ... 2. ..." atau " : - ...", bantu rapikan otomatis
+  let rawLines = raw.split(/\r?\n/);
+  if (rawLines.length === 1) {
+    rawLines = raw
+      .replace(/\s+(?=\d+\.\s+[A-Za-z])/g, '\n')
+      .replace(/([:\dA-Za-z])\s+-\s+(?=[A-Za-z])/g, '$1\n- ')
+      .split(/\r?\n/);
+  }
+
+  const validLines = rawLines
+    .map((line) => line.replace(/\s+$/, ''))
+    .filter((line) => {
+      const t = line.trim();
+      return t.length > 0 && !/^([•\-*▪▸]|\d+[.)])$/.test(t);
+    });
+
+  if (validLines.length === 0) {
+    return <p className="text-gray-400 italic">{emptyText}</p>;
+  }
+
+  const hasNumberedMainPoints = validLines.some((line) => /^\s*\d+[.)]\s+\S/.test(line));
+
+  return (
+    <ul className="space-y-1.5 not-italic">
+      {validLines.map((line, idx) => {
+        // 1. Poin bernomor (1. ..., 2. ...)
+        const numMatch = line.match(/^\s*(\d+[.)])\s+(.+)$/);
+        if (numMatch) {
+          return (
+            <li key={idx} className="flex items-start gap-2 text-gray-800">
+              <span className="font-bold text-[#1e3a8a] shrink-0 min-w-[18px] leading-relaxed">
+                {numMatch[1]}
+              </span>
+              <span className="leading-relaxed">{numMatch[2].trim()}</span>
+            </li>
+          );
+        }
+
+        // 2. Poin dengan simbol bullet / strip (•, -, *)
+        const bulletMatch = line.match(/^(\s*)([•\-*▪▸])\s*(.+)$/);
+        if (bulletMatch) {
+          const [, leadingSpace, symbol, content] = bulletMatch;
+          const isSubPoint =
+            leadingSpace.length >= 2 || (hasNumberedMainPoints && symbol === '-');
+
+          if (isSubPoint) {
+            return (
+              <li key={idx} className="flex items-start gap-2 pl-6 text-gray-700">
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-400 mt-[8px] shrink-0"></span>
+                <span className="leading-relaxed">{content.trim()}</span>
+              </li>
+            );
+          }
+
+          return (
+            <li key={idx} className="flex items-start gap-2.5 text-gray-800">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#1e3a8a] mt-[8px] shrink-0"></span>
+              <span className="leading-relaxed">{content.trim()}</span>
+            </li>
+          );
+        }
+
+        // 3. Baris teks biasa (hasil tekan Enter) -> tampilkan dengan pointer bullet ke bawah
+        return (
+          <li key={idx} className="flex items-start gap-2.5 text-gray-800">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#1e3a8a] mt-[8px] shrink-0"></span>
+            <span className="leading-relaxed">{line.trim()}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export default function ProgramSummary() {
-  const selectedProgram = useAppStore((state) => state.globalProgram);
   const programContext = useAppStore((state) => state.programContext);
   const monthlyProgress = useAppStore((state) => state.monthlyProgress);
-
 
   return (
     <section className="bg-white rounded-md shadow-sm border border-gray-200 p-5 md:p-6">
@@ -63,15 +149,21 @@ export default function ProgramSummary() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 pt-6 border-t border-gray-100">
         <div>
-          <p className="text-[12px] font-bold text-[#25326a] uppercase tracking-wider mb-2">PROGRESS BULAN LALU</p>
-          <div className="bg-gray-50 p-4 rounded border border-gray-200 text-[13px] text-gray-600 min-h-[80px] italic">
-            {monthlyProgress?.past_month_realization || "Belum ada rekapan progress."}
+          <p className="text-[12px] font-bold text-[#25326a] uppercase tracking-wider mb-2">PROGRESS BULAN INI</p>
+          <div className="bg-gray-50 p-4 rounded border border-gray-200 text-[13px] min-h-[80px]">
+            <FormattedProgressList
+              text={monthlyProgress?.past_month_realization}
+              emptyText="Belum ada rekapan progress bulan ini."
+            />
           </div>
         </div>
         <div>
-          <p className="text-[12px] font-bold text-[#25326a] uppercase tracking-wider mb-2">RENCANA KERJA BULAN INI</p>
-          <div className="bg-gray-50 p-4 rounded border border-gray-200 text-[13px] text-gray-600 min-h-[80px] italic">
-            {monthlyProgress?.next_month_plan || "Belum ada rencana tindak lanjut."}
+          <p className="text-[12px] font-bold text-[#25326a] uppercase tracking-wider mb-2">RENCANA KERJA BULAN DEPAN</p>
+          <div className="bg-gray-50 p-4 rounded border border-gray-200 text-[13px] min-h-[80px]">
+            <FormattedProgressList
+              text={monthlyProgress?.next_month_plan}
+              emptyText="Belum ada rencana kerja bulan depan."
+            />
           </div>
         </div>
       </div>
