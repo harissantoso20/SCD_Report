@@ -13,9 +13,11 @@ import CahayaTaniAnalytics from './dashboard/CahayaTaniAnalytics';
 import ItikAnalytics from './dashboard/ItikAnalytics';
 import LingkarTambangAnalytics from './dashboard/LingkarTambangAnalytics';
 import RasSystemAnalytics from './dashboard/RasSystemAnalytics';
+import BaMaxiAnalytics from './dashboard/BaMaxiAnalytics';
 import ProgramSummary from './dashboard/ProgramSummary';
 import BeneficiaryPanel from './dashboard/BeneficiaryPanel';
 import { useSharedDashboard } from '../hooks/useSharedDashboard';
+import { isBaMaxiProgram } from '../utils/programUtils';
 import { FileText, FileImage } from './Icons';
 
 export default function DashboardView() {
@@ -57,6 +59,8 @@ export default function DashboardView() {
         <LingkarTambangAnalytics />
       ) : p.includes("ras system") ? (
         <RasSystemAnalytics />
+      ) : isBaMaxiProgram(selectedProgram) ? (
+        <BaMaxiAnalytics />
       ) : isSalesProgram ? (
         <SalesVisualization />
       ) : (

@@ -173,7 +173,7 @@ export default function LogbookView({ isViewOnly = false }) {
 
   // Available Years for Year filter
   const availableYears = useMemo(() => {
-    const yearsSet = new Set(['2023', '2024', '2025', '2026', '2027', '2028', '2029']);
+    const yearsSet = new Set(['2020', '2021', '2022', '2023', '2024', '2025', '2026', '2027', '2028', '2029']);
     records.forEach((r) => {
       if (r.tanggal && r.tanggal.length >= 4) {
         yearsSet.add(r.tanggal.slice(0, 4));

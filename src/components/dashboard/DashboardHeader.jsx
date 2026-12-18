@@ -138,7 +138,7 @@ export default function DashboardHeader() {
               value={currentYearStr}
               onChange={handleYearChange}
             >
-              {[2023, 2024, 2025, 2026, 2027, 2028, 2029].map(y => (
+              {[2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027, 2028, 2029].map(y => (
                 <option key={y} value={y.toString()}>{y}</option>
               ))}
             </select>

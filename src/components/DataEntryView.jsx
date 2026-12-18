@@ -185,7 +185,9 @@ export default function DataEntryView() {
         setMonthlyState={setMonthlyState}
       />
 
-      {selectedProgram !== "PLTS Irigasi" && (
+      {selectedProgram !== "PLTS Irigasi" &&
+        !selectedProgram?.toLowerCase().includes("proklim") &&
+        !selectedProgram?.toLowerCase().includes("bedegung") && (
         <section className="w-full bg-white border border-gray-200 p-5 rounded-md shadow-sm">
           <DynamicTablesManager 
             selectedProgram={selectedProgram}

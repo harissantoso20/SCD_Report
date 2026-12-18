@@ -1,12 +1,14 @@
 import React, { useMemo } from 'react';
 import {
-  ResponsiveContainer, BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, Tooltip,
+  ResponsiveContainer, BarChart, Bar, LineChart, Line, ComposedChart, PieChart, Pie, Cell, Tooltip,
   CartesianGrid, XAxis, YAxis, LabelList
 } from 'recharts';
 import useAppStore from '../../store/useAppStore';
 import { usePembibitanData } from '../../hooks/programs/usePembibitanData';
 import { useMaggotData } from '../../hooks/programs/useMaggotData';
 import { useLingkarTambangData } from '../../hooks/programs/useLingkarTambangData';
+import { useBaMaxiData } from '../../hooks/programs/useBaMaxiData';
+import { isBaMaxiProgram } from '../../utils/programUtils';
 import { 
   BarChart2, PieChart as PieIcon, DollarSign, Package, Sprout, TrendingUp,
   ShoppingBag, MapPin, Zap, Users, Camera, Activity, Layers
@@ -1002,10 +1004,135 @@ function GeneralInfographics({ selectedProgram, currentMonthIdx, currentMonthNam
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// INFOGRAFIS KHUSUS BA-MAXI (KONSERVASI MANGROVE)
+// ─────────────────────────────────────────────────────────────────────────────
+function BaMaxiInfographics() {
+  const { startYear, endYear, kpi, locationSeries, yearlyByLocationData, locationChartData, speciesChartData, yearlyTrendData } = useBaMaxiData('ALL', 'ALL_YEARS');
+  const formatHa = (val) =>
+    new Intl.NumberFormat('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(val) || 0);
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 print-grid-4 gap-2.5 page-break-inside-avoid">
+        <div className="bg-blue-50/70 border border-blue-200 rounded-lg p-2.5">
+          <p className="text-[9px] font-bold text-[#1e3a8a] uppercase">Titik Lokasi</p>
+          <p className="text-base font-black text-[#1e3a8a] mt-0.5">{formatNumber(kpi.totalLokasi)} Lokasi</p>
+          <p className="text-[8.5px] text-slate-500">Area konservasi statis</p>
+        </div>
+        <div className="bg-sky-50/70 border border-sky-200 rounded-lg p-2.5">
+          <p className="text-[9px] font-bold text-sky-800 uppercase">Total Luas Lahan</p>
+          <p className="text-base font-black text-sky-800 mt-0.5">{formatHa(kpi.totalLuasHa)} Ha</p>
+          <p className="text-[8.5px] text-slate-500">Cakupan lahan mangrove</p>
+        </div>
+        <div className="bg-emerald-50/70 border border-emerald-200 rounded-lg p-2.5">
+          <p className="text-[9px] font-bold text-emerald-800 uppercase">Total Mangrove ({startYear}–{endYear})</p>
+          <p className="text-base font-black text-emerald-800 mt-0.5">{formatNumber(kpi.totalBatang)} Batang</p>
+          <p className="text-[8.5px] text-slate-500">Akumulasi seluruh tahun</p>
+        </div>
+        <div className="bg-teal-50/70 border border-teal-200 rounded-lg p-2.5">
+          <p className="text-[9px] font-bold text-teal-800 uppercase">Keragaman Jenis</p>
+          <p className="text-base font-black text-teal-800 mt-0.5">{formatNumber(kpi.totalSpecies)} Jenis</p>
+          <p className="text-[8.5px] text-slate-500">{formatNumber(kpi.avgDensityPerHa)} Batang/Ha</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 print-grid-2 gap-3 page-break-inside-avoid">
+        <div className="bg-white rounded-lg border border-slate-200 p-3 shadow-xs">
+          <h4 className="text-[10.5px] font-bold text-[#1e3a8a] uppercase tracking-wide border-b border-slate-100 pb-2 mb-2 flex items-center gap-1.5">
+            <TrendingUp size={12} className="text-[#1e3a8a]" /> Tren Penanaman & Kumulatif ({startYear}–{endYear})
+          </h4>
+          <div className="h-[205px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={yearlyTrendData} margin={{ top: 24, right: 12, left: -15, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis dataKey="tahun" axisLine={false} tickLine={false} tick={{ fontSize: 9, fill: '#475569' }} interval={0} />
+                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 9, fill: '#94a3b8' }} />
+                <Tooltip formatter={(v) => `${formatNumber(v)} Batang`} />
+                <Bar dataKey="batang_tahunan" name="Penanaman Tahunan" fill="#1e3a8a" radius={[3, 3, 0, 0]} maxBarSize={32}>
+                  <LabelList dataKey="batang_tahunan" position="top" style={{ fontSize: '7.5px', fill: '#1e3a8a', fontWeight: 'bold' }} formatter={(v) => (v > 0 ? formatNumber(v) : '')} />
+                </Bar>
+                <Line type="monotone" dataKey="kumulatif" name="Total Kumulatif" stroke="#059669" strokeWidth={2} dot={{ r: 3, fill: '#059669' }}>
+                  <LabelList dataKey="kumulatif" position="top" offset={10} style={{ fontSize: '7.5px', fill: '#047857', fontWeight: 'bold' }} formatter={(v) => (v > 0 ? formatNumber(v) : '')} />
+                </Line>
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-lg border border-slate-200 p-3 shadow-xs">
+          <h4 className="text-[10.5px] font-bold text-[#1e3a8a] uppercase tracking-wide border-b border-slate-100 pb-1.5 mb-1.5 flex items-center gap-1.5">
+            <BarChart2 size={12} className="text-emerald-600" /> Sebaran per Tahun Berdasarkan Lokasi
+          </h4>
+          {locationSeries.length > 0 && (
+            <div className="flex flex-wrap gap-x-2.5 gap-y-1 mb-1.5">
+              {locationSeries.map((ser) => (
+                <span key={ser.key} className="inline-flex items-center gap-1 text-[8px] font-bold text-slate-700">
+                  <span className="w-2 h-2 rounded-xs shrink-0" style={{ backgroundColor: ser.color }}></span>
+                  <span>{ser.name}</span>
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="h-[185px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={yearlyByLocationData} margin={{ top: 18, right: 8, left: -15, bottom: 0 }} barGap={2}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis dataKey="tahun" axisLine={false} tickLine={false} tick={{ fontSize: 9, fill: '#475569' }} interval={0} />
+                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 9, fill: '#94a3b8' }} />
+                <Tooltip formatter={(v) => `${formatNumber(v)} Batang`} />
+                {locationSeries.map((ser) => (
+                  <Bar key={ser.key} dataKey={ser.key} name={ser.name} fill={ser.color} radius={[2, 2, 0, 0]} maxBarSize={20} />
+                ))}
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-lg border border-slate-200 p-3 shadow-xs page-break-inside-avoid">
+        <h4 className="text-[10px] font-bold text-[#1e3a8a] uppercase tracking-wider border-b border-slate-100 pb-1.5 mb-2">
+          Matriks Lokasi, Luas Lahan & Rincian Jenis Mangrove ({speciesChartData.length} Jenis)
+        </h4>
+        <div className="overflow-hidden rounded border border-slate-200">
+          <table className="w-full text-[10px] text-left border-collapse">
+            <thead className="bg-slate-100 text-slate-700 font-bold uppercase text-[9px]">
+              <tr>
+                <th className="px-2 py-1.5 border-b border-slate-200 w-8 text-center">No</th>
+                <th className="px-2 py-1.5 border-b border-slate-200">Lokasi</th>
+                <th className="px-2 py-1.5 border-b border-slate-200 text-right">Luas (Ha)</th>
+                <th className="px-2 py-1.5 border-b border-slate-200">Jenis & Jumlah Mangrove</th>
+                <th className="px-2 py-1.5 border-b border-slate-200 text-right">Total (Batang)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 bg-white">
+              {locationChartData.map((loc, idx) => (
+                <tr key={idx}>
+                  <td className="px-2 py-1 text-center text-slate-500">{idx + 1}</td>
+                  <td className="px-2 py-1 font-bold text-slate-800">{loc.location}</td>
+                  <td className="px-2 py-1 text-right font-semibold text-sky-700">{formatHa(loc.area_ha)} Ha</td>
+                  <td className="px-2 py-1 text-slate-700">
+                    {loc.speciesDetails.map((s) => `${s.name} (${formatNumber(s.qty)})`).join(', ') || '-'}
+                  </td>
+                  <td className="px-2 py-1 text-right font-bold text-emerald-700">{formatNumber(loc.batang)} Batang</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // EXPORT COMPONENT UTAMA INFOGRAFIS
 // ─────────────────────────────────────────────────────────────────────────────
 export default function ExecutiveInfographics({ selectedProgram, currentMonthIdx, currentMonthName, currentYearStr, validEvidences }) {
   const p = (selectedProgram || '').toLowerCase();
+
+  if (isBaMaxiProgram(selectedProgram)) {
+    return <BaMaxiInfographics currentYearStr={currentYearStr} />;
+  }
 
   if (p.includes('siba pembibitan')) {
     return (

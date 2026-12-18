@@ -1,5 +1,7 @@
 import React, { useEffect } from 'react';
 import { TableIcon } from '../Icons';
+import BaMaxiForm from './BaMaxiForm';
+import { isBaMaxiProgram } from '../../utils/programUtils';
 
 export const GenericDynamicTable = ({ title, headers, initialLabels, value = [], onChange, unitOptionsMap = {}, defaultUnit = "Kg" }) => {
   useEffect(() => {
@@ -603,7 +605,17 @@ export const OperasionalTable = ({ value = [], onChange }) => {
 export default function DynamicTablesManager({ selectedProgram, tablesData, handleTableChange, extraFields, handleExtraFieldChange }) {
   const p = selectedProgram?.toLowerCase() || '';
   
-  if (p === "plts irigasi" || p.includes("proklim") || p.includes("ba-maxi") || p.includes("bedegung")) {
+  if (isBaMaxiProgram(selectedProgram)) {
+    return (
+      <BaMaxiForm
+        selectedProgram={selectedProgram}
+        tablesData={tablesData}
+        handleTableChange={handleTableChange}
+      />
+    );
+  }
+
+  if (p === "plts irigasi" || p.includes("proklim") || p.includes("bedegung")) {
     return null;
   }
 
